@@ -1,0 +1,19 @@
+export interface GeoFeatureProperties {
+  name: string;
+  type: string;
+  displayName: string;
+}
+
+export interface GeoFeature {
+  type: 'Feature';
+  geometry: {
+    type: 'Point';
+    coordinates: [number, number]; // [lon, lat]
+  };
+  properties: GeoFeatureProperties;
+}
+
+export interface GeoFeatureCollection {
+  type: 'FeatureCollection';
+  features: GeoFeature[];
+}
