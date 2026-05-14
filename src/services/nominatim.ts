@@ -1,5 +1,20 @@
 import type { GeoFeature, GeoFeatureCollection } from '../types/geo';
 
+export async function geocodeArea(area: string): Promise<{ lat: number; lon: number } | null> {
+  const params = new URLSearchParams({ q: area, format: 'json', limit: '1', addressdetails: '0' });
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+      headers: { 'User-Agent': 'Nika-Location-Agent/1.0' },
+    });
+    if (!res.ok) return null;
+    const results = await res.json() as Array<{ lat: string; lon: string }>;
+    if (!results.length) return null;
+    return { lat: parseFloat(results[0].lat), lon: parseFloat(results[0].lon) };
+  } catch {
+    return null;
+  }
+}
+
 interface NominatimResult {
   place_id: number;
   display_name: string;

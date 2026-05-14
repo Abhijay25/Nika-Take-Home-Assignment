@@ -65,16 +65,32 @@ export function MapView({ geoData }: Props) {
 
   function getTooltip({ object }: PickingInfo) {
     if (!object) return null;
-    const feature = object as GeoFeature;
+    const f = object as GeoFeature;
+    const [lon, lat] = f.geometry.coordinates;
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.properties.name)}@${lat},${lon}`;
+
+    const lines: string[] = [
+      `<strong style="font-size:14px">${f.properties.name}</strong>`,
+      `<span style="color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:0.05em">${f.properties.type}</span>`,
+    ];
+    if (f.properties.address) lines.push(`<span style="color:#cbd5e1">📍 ${f.properties.address}</span>`);
+    if (f.properties.openingHours) lines.push(`<span style="color:#cbd5e1">🕐 ${f.properties.openingHours}</span>`);
+    if (f.properties.phone) lines.push(`<span style="color:#cbd5e1">📞 ${f.properties.phone}</span>`);
+    lines.push(`<a href="${mapsUrl}" target="_blank" style="color:#60a5fa;text-decoration:none;font-size:12px">Open in Google Maps ↗</a>`);
+
     return {
-      html: `<strong>${feature.properties.name}</strong><br/><span style="opacity:0.7">${feature.properties.type}</span>`,
+      html: lines.join('<br/>'),
       style: {
-        background: '#1a1a2e',
-        color: '#e0e0e0',
-        borderRadius: '6px',
-        padding: '8px 12px',
+        background: '#1e2035',
+        color: '#e2e8f0',
+        borderRadius: '8px',
+        padding: '10px 14px',
         fontSize: '13px',
-        border: '1px solid #333',
+        border: '1px solid #334155',
+        lineHeight: '1.8',
+        maxWidth: '260px',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+        pointerEvents: 'auto',
       },
     };
   }

@@ -2,6 +2,10 @@ export interface GeoFeatureProperties {
   name: string;
   type: string;
   displayName: string;
+  address?: string;
+  phone?: string;
+  website?: string;
+  openingHours?: string;
 }
 
 export interface GeoFeature {
