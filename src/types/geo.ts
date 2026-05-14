@@ -9,6 +9,7 @@ export interface GeoFeatureProperties {
 }
 
 export interface GeoFeature {
+  id?: number;
   type: 'Feature';
   geometry: {
     type: 'Point';

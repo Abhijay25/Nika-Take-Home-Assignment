@@ -72,9 +72,11 @@ function elementsToGeoJSON(elements: OverpassElement[], limit: number): GeoFeatu
     if (lat === undefined || lon === undefined) continue;
 
     const tags = el.tags ?? {};
+    if (!tags['name']?.trim()) continue; // skip unnamed/useless entries
     const typeParts = [tags['cuisine'], tags['amenity']].filter(Boolean);
 
     features.push({
+      id: el.id,
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [lon, lat] },
       properties: {

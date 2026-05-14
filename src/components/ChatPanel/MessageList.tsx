@@ -6,6 +6,60 @@ interface Props {
   activeToolName: string | null;
 }
 
+// Render **bold** and *italic* within a line
+function renderInline(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**'))
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('*') && part.endsWith('*'))
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    return <span key={i}>{part}</span>;
+  });
+}
+
+// Lightweight markdown renderer: handles numbered/bulleted lists, bold, italic, paragraphs
+function MarkdownText({ content }: { content: string }) {
+  const lines = content.split('\n');
+  const output: React.ReactNode[] = [];
+  const listItems: React.ReactNode[] = [];
+  let listType: 'ol' | 'ul' | null = null;
+
+  const flushList = () => {
+    if (!listItems.length) return;
+    output.push(
+      listType === 'ol'
+        ? <ol key={output.length} style={{ paddingLeft: 18, margin: '4px 0' }}>{[...listItems]}</ol>
+        : <ul key={output.length} style={{ paddingLeft: 18, margin: '4px 0' }}>{[...listItems]}</ul>,
+    );
+    listItems.length = 0;
+    listType = null;
+  };
+
+  lines.forEach((line, i) => {
+    const olMatch = line.match(/^(\d+)\.\s+(.+)/);
+    const ulMatch = line.match(/^[-*]\s+(.+)/);
+
+    if (olMatch) {
+      if (listType !== 'ol') { flushList(); listType = 'ol'; }
+      listItems.push(<li key={i}>{renderInline(olMatch[2])}</li>);
+    } else if (ulMatch) {
+      if (listType !== 'ul') { flushList(); listType = 'ul'; }
+      listItems.push(<li key={i}>{renderInline(ulMatch[1])}</li>);
+    } else {
+      flushList();
+      if (line.trim() === '') {
+        output.push(<div key={i} style={{ height: 6 }} />);
+      } else {
+        output.push(<div key={i}>{renderInline(line)}</div>);
+      }
+    }
+  });
+  flushList();
+
+  return <div style={{ lineHeight: 1.6 }}>{output}</div>;
+}
+
 export function MessageList({ messages, activeToolName }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -46,15 +100,16 @@ export function MessageList({ messages, activeToolName }: Props) {
             background: msg.role === 'user' ? '#2563eb' : '#252538',
             color: '#f0f0f0',
             fontSize: '14px',
-            lineHeight: '1.5',
-            whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}>
             {msg.isStreaming && !msg.content ? (
               <span style={{ color: '#888', fontStyle: 'italic' }}>Thinking…</span>
             ) : (
               <>
-                {msg.content}
+                {msg.role === 'assistant'
+                  ? <MarkdownText content={msg.content} />
+                  : <span style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</span>
+                }
                 {msg.isStreaming && <span style={{ opacity: 0.4 }}>▊</span>}
               </>
             )}

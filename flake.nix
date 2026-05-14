@@ -45,6 +45,9 @@
         shellHook = ''
           export WEBKIT_DISABLE_DMABUF_RENDERER=1
           export GIO_EXTRA_MODULES="${pkgs.glib-networking}/lib/gio/modules"
+          # Hint Mesa to expose a higher GL version for better WebGL performance on Intel GPU
+          export MESA_GL_VERSION_OVERRIDE=4.1
+          export MESA_GLSL_VERSION_OVERRIDE=410
         '';
       };
   };
