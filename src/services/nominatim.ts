@@ -22,10 +22,11 @@ export async function searchLocations(
     addressdetails: '0',
   });
 
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/search?${params}`,
-    { headers: { 'User-Agent': 'Nika-Location-Agent/1.0' } },
-  );
+  const url = `https://nominatim.openstreetmap.org/search?${params}`;
+  console.log('[nominatim] fetching:', url);
+
+  const response = await fetch(url, { headers: { 'User-Agent': 'Nika-Location-Agent/1.0' } });
+  console.log('[nominatim] status:', response.status);
 
   if (!response.ok) {
     throw new Error(`Nominatim ${response.status}: geocoding request failed`);

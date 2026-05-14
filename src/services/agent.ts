@@ -50,12 +50,15 @@ export async function runAgentLoop(
 
     // Execute each tool and feed results back into history
     for (const call of pendingToolCalls) {
+      console.log('[agent] tool call:', call.function.name, call.function.arguments);
       callbacks.onToolCall(call.function.name);
       try {
         const result = await dispatchTool(call.function.name, call.function.arguments);
+        console.log('[agent] tool result:', result.content);
         if (result.geoData) callbacks.onGeoData(result.geoData);
         history.push({ role: 'tool', content: result.content });
       } catch (err) {
+        console.error('[agent] tool error:', err);
         history.push({ role: 'tool', content: JSON.stringify({ error: String(err) }) });
       }
     }
