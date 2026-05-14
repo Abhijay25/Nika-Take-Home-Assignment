@@ -1,7 +1,7 @@
 import type { OllamaToolDefinition } from '../types/ollama';
 import type { LocationSearchArgs } from '../types/tools';
 import type { GeoFeatureCollection } from '../types/geo';
-import { geocodeArea } from '../services/nominatim';
+import { geocodeArea, searchLocations } from '../services/nominatim';
 import { searchPlaces, findNearbyAreaNames, type OverpassTag } from '../services/overpass';
 
 export const TOOLS: OllamaToolDefinition[] = [
@@ -85,23 +85,23 @@ const ACTIVITY_MAP: Record<string, OverpassTag> = {
 };
 
 function extractCuisines(query: string): string[] {
-  const q = query.toLowerCase();
-  return CUISINE_TERMS.filter((term) => q.includes(term));
+  const queryLower = query.toLowerCase();
+  return CUISINE_TERMS.filter((term) => queryLower.includes(term));
 }
 
 function extractAmenityTypes(query: string): string[] {
-  const q = query.toLowerCase();
+  const queryLower = query.toLowerCase();
   const types: string[] = [];
-  if (BAR_TERMS.some((t) => q.includes(t))) types.push('bar', 'pub');
-  if (CAFE_TERMS.some((t) => q.includes(t))) types.push('cafe');
-  if (RESTAURANT_TERMS.some((t) => q.includes(t))) types.push('restaurant', 'food_court', 'fast_food');
+  if (BAR_TERMS.some((term) => queryLower.includes(term))) types.push('bar', 'pub');
+  if (CAFE_TERMS.some((term) => queryLower.includes(term))) types.push('cafe');
+  if (RESTAURANT_TERMS.some((term) => queryLower.includes(term))) types.push('restaurant', 'food_court', 'fast_food');
   return types.length ? [...new Set(types)] : ['restaurant', 'bar', 'cafe', 'pub'];
 }
 
 function extractFeatures(query: string): OverpassTag[] {
-  const q = query.toLowerCase();
+  const queryLower = query.toLowerCase();
   return Object.entries(ACTIVITY_MAP)
-    .filter(([keyword]) => q.includes(keyword))
+    .filter(([keyword]) => queryLower.includes(keyword))
     .map(([, tag]) => tag);
 }
 
@@ -140,12 +140,12 @@ export async function dispatchTool(
     const empty: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
 
     const areaCoords = await Promise.allSettled(
-      nearbyNames.map((n) => geocodeArea(`${n}, Singapore`)),
+      nearbyNames.map((areaName) => geocodeArea(`${areaName}, Singapore`)),
     );
 
     const allResults = await Promise.allSettled(
-      areaCoords.map((r) => {
-        const geo = r.status === 'fulfilled' ? r.value : null;
+      areaCoords.map((coordResult) => {
+        const geo = coordResult.status === 'fulfilled' ? coordResult.value : null;
         return geo
           ? searchPlaces({ cuisines, amenityTypes, features, lat: geo.lat, lon: geo.lon, radiusMeters: 2000, limit: 5 })
           : Promise.resolve(empty);
@@ -157,10 +157,10 @@ export async function dispatchTool(
     const combined: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
     for (const settled of allResults) {
       const result = settled.status === 'fulfilled' ? settled.value : empty;
-      for (const f of result.features) {
-        if (f.id !== undefined && seenIds.has(f.id)) continue;
-        if (f.id !== undefined) seenIds.add(f.id);
-        combined.features.push(f);
+      for (const feature of result.features) {
+        if (feature.id !== undefined && seenIds.has(feature.id)) continue;
+        if (feature.id !== undefined) seenIds.add(feature.id);
+        combined.features.push(feature);
       }
     }
 
@@ -174,10 +174,10 @@ export async function dispatchTool(
       };
     }
 
-    const summary = combined.features.slice(0, 15).map((f) => ({
-      name: f.properties.name,
-      type: f.properties.type,
-      address: f.properties.address ?? 'Singapore',
+    const summary = combined.features.slice(0, 15).map((feature) => ({
+      name: feature.properties.name,
+      type: feature.properties.type,
+      address: feature.properties.address ?? 'Singapore',
     }));
 
     return {
@@ -189,49 +189,26 @@ export async function dispatchTool(
   if (name === 'location_search') {
     const { query, near, limit } = args as unknown as LocationSearchArgs;
     const effectiveLimit = Math.min(limit ?? 10, 20);
-    const nearLower = (near ?? '').toLowerCase().trim();
+    const searchArea = near ?? 'Singapore';
 
-    // Geocode specific areas; skip for Singapore-wide searches
-    let lat: number | null = null;
-    let lon: number | null = null;
-    if (nearLower && nearLower !== 'singapore') {
-      const geocoded = await geocodeArea(`${near}, Singapore`);
-      if (geocoded) { lat = geocoded.lat; lon = geocoded.lon; }
-    }
-
-    const cuisines = extractCuisines(query);
-    const amenityTypes = extractAmenityTypes(query);
-    const features = extractFeatures(query);
-
-    console.log('[registry] search params:', { query, near, cuisines, amenityTypes, features, lat, lon });
-
-    const geoData = await searchPlaces({
-      cuisines,
-      amenityTypes,
-      features,
-      lat,
-      lon,
-      radiusMeters: 2000,
-      limit: effectiveLimit,
-    });
-
-    console.log('[registry] results:', geoData.features.length);
+    // Search Nominatim with the user's query as free text near the specified area
+    const geoData = await searchLocations(query, searchArea, effectiveLimit);
 
     if (!geoData.features.length) {
       return {
         content: JSON.stringify({
           results: [],
-          message: `No results found for "${query}" ${nearLower !== 'singapore' ? `near ${near}` : 'in Singapore'}. Try a broader area or different search terms.`,
+          message: `No results found for "${query}" near ${searchArea}. Try a broader area or different search terms.`,
         }),
       };
     }
 
-    const summary = geoData.features.slice(0, 10).map((f) => ({
-      name: f.properties.name,
-      type: f.properties.type,
-      address: f.properties.address ?? 'Singapore',
-      lat: f.geometry.coordinates[1],
-      lon: f.geometry.coordinates[0],
+    const summary = geoData.features.slice(0, 10).map((feature) => ({
+      name: feature.properties.name,
+      type: feature.properties.type,
+      address: feature.properties.address ?? 'Singapore',
+      lat: feature.geometry.coordinates[1],
+      lon: feature.geometry.coordinates[0],
     }));
 
     return { content: JSON.stringify(summary), geoData };

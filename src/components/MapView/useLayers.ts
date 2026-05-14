@@ -24,9 +24,9 @@ export function useLayers(geoData: GeoFeatureCollection | null, selectedId: numb
       new IconLayer<GeoFeature>({
         id: 'pins',
         data: geoData.features,
-        getPosition: (f) => f.geometry.coordinates,
+        getPosition: (feature) => feature.geometry.coordinates,
         getIcon: () => 'pin',
-        getSize: (f) => (f.id === selectedId ? 44 : 34),
+        getSize: (feature) => (feature.id === selectedId ? 44 : 34),
         iconAtlas: ICON_ATLAS,
         iconMapping: ICON_MAPPING,
         pickable: true,

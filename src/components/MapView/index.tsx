@@ -51,8 +51,8 @@ export function MapView({ geoData }: Props) {
     if (!geoData?.features.length || !containerRef.current) return;
     setPopup(null);
 
-    const lons = geoData.features.map((f) => f.geometry.coordinates[0]);
-    const lats = geoData.features.map((f) => f.geometry.coordinates[1]);
+    const lons = geoData.features.map((feature) => feature.geometry.coordinates[0]);
+    const lats = geoData.features.map((feature) => feature.geometry.coordinates[1]);
     const { clientWidth, clientHeight } = containerRef.current;
     const vp = new WebMercatorViewport({ width: clientWidth, height: clientHeight });
     const fitted = vp.fitBounds(
@@ -71,29 +71,29 @@ export function MapView({ geoData }: Props) {
   const handleClick = useCallback(
     (info: { object?: unknown; x: number; y: number }) => {
       if (!info.object) { setPopup(null); return; }
-      const f = info.object as GeoFeature;
+      const clickedFeature = info.object as GeoFeature;
       // Toggle off if clicking the already-selected pin
-      if (popup?.feature.id === f.id) { setPopup(null); return; }
+      if (popup?.feature.id === clickedFeature.id) { setPopup(null); return; }
       const container = containerRef.current;
       if (!container) return;
       const popupW = 270, popupH = 200;
       const x = info.x + popupW > container.clientWidth ? info.x - popupW - 4 : info.x + 12;
       const y = info.y + popupH > container.clientHeight ? info.y - popupH - 4 : info.y - 12;
-      setPopup({ feature: f, x, y });
+      setPopup({ feature: clickedFeature, x, y });
     },
     [popup],
   );
 
   const zoom = (delta: number) =>
-    setViewState((v) => ({ ...v, zoom: Math.min(Math.max(v.zoom + delta, 1), 20) }));
+    setViewState((currentState) => ({ ...currentState, zoom: Math.min(Math.max(currentState.zoom + delta, 1), 20) }));
 
   return (
     <div ref={containerRef} style={{ flex: 1, position: 'relative' }}>
       <DeckGL
         viewState={viewState}
-        onViewStateChange={({ viewState: vs }) => {
-          const next = vs as MapViewState;
-          setViewState({ ...next, zoom: Math.max(next.zoom, 9) }); // prevent zooming out past Singapore
+        onViewStateChange={({ viewState: updatedViewState }) => {
+          const nextViewState = updatedViewState as MapViewState;
+          setViewState({ ...nextViewState, zoom: Math.max(nextViewState.zoom, 9) }); // prevent zooming out past Singapore
         }}
         controller={true}
         layers={layers}
@@ -145,7 +145,7 @@ export function MapView({ geoData }: Props) {
             lineHeight: 1.7,
             pointerEvents: 'auto',
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(clickEvent) => clickEvent.stopPropagation()}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
             <div>

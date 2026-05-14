@@ -17,18 +17,18 @@ export function ChatInput({ onSend, isRunning }: Props) {
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
+  function onKeyDown(keyEvent: KeyboardEvent<HTMLTextAreaElement>) {
+    if (keyEvent.key === 'Enter' && !keyEvent.shiftKey) {
+      keyEvent.preventDefault();
       submit();
     }
   }
 
   function onInput() {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
   }
 
   return (
@@ -42,7 +42,7 @@ export function ChatInput({ onSend, isRunning }: Props) {
       <textarea
         ref={textareaRef}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(changeEvent) => setValue(changeEvent.target.value)}
         onKeyDown={onKeyDown}
         onInput={onInput}
         disabled={isRunning}

@@ -16,7 +16,7 @@ export function useAgent() {
   const [isRunning, setIsRunning] = useState(false);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
 
-  // Stable ref so agent callbacks don't capture stale message state
+  // Stable ref so agent callbacks always read the latest messages without a stale closure
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
 
@@ -27,26 +27,28 @@ export function useAgent() {
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
 
-    setMessages((prev) => [
-      ...prev,
+    // Add user message and empty assistant placeholder
+    setMessages((prevMessages) => [
+      ...prevMessages,
       { id: userId, role: 'user', content: trimmed, isStreaming: false },
       { id: assistantId, role: 'assistant', content: '', isStreaming: true },
     ]);
     setIsRunning(true);
     setActiveToolName(null);
 
-    // Build Ollama message history from current chat (exclude empty assistant placeholder)
+    // Build Ollama message history, excluding the empty placeholder just added
     const history: OllamaMessage[] = messagesRef.current
-      .filter((m) => m.content)
-      .map((m) => ({ role: m.role, content: m.content }));
+      .filter((chatMessage) => chatMessage.content)
+      .map((chatMessage) => ({ role: chatMessage.role, content: chatMessage.content }));
     history.push({ role: 'user', content: trimmed });
 
     try {
+      // Run the agent loop, streaming tokens and map data back to UI
       await runAgentLoop(history, {
         onToken: (token) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId ? { ...m, content: m.content + token } : m,
+          setMessages((prevMessages) =>
+            prevMessages.map((chatMessage) =>
+              chatMessage.id === assistantId ? { ...chatMessage, content: chatMessage.content + token } : chatMessage,
             ),
           );
         },
@@ -54,17 +56,18 @@ export function useAgent() {
         onToolCall: setActiveToolName,
       });
     } catch (err) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId
-            ? { ...m, content: `Error: ${String(err)}` }
-            : m,
+      setMessages((prevMessages) =>
+        prevMessages.map((chatMessage) =>
+          chatMessage.id === assistantId
+            ? { ...chatMessage, content: `Error: ${String(err)}` }
+            : chatMessage,
         ),
       );
     } finally {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId ? { ...m, isStreaming: false } : m,
+      // Clean up streaming state regardless of success or failure
+      setMessages((prevMessages) =>
+        prevMessages.map((chatMessage) =>
+          chatMessage.id === assistantId ? { ...chatMessage, isStreaming: false } : chatMessage,
         ),
       );
       setIsRunning(false);
