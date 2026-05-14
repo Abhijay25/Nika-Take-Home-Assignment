@@ -6,9 +6,10 @@ import { TOOLS, dispatchTool } from '../tools/registry';
 // Kept short intentionally — every token in the system prompt is re-processed on each request
 const SYSTEM_PROMPT =
   'You are a location intelligence agent for Nika, helping users discover places in Singapore. ' +
+  'ONLY recommend places that appear in tool results. NEVER invent, guess, or recall places from memory — if the tool returns no results or an error, say so and stop. ' +
   'When users ask about places, food, bars, cafes, or activities, ALWAYS call location_search. ' +
   'If no specific area is mentioned, use near="Singapore" to search island-wide. ' +
-  'When users ask for more results, to expand or widen a search, or want to explore nearby areas, call get_nearby_areas with the same query and the original area — it automatically searches 3 adjacent neighbourhoods and combines the results. ' +
+  'When users ask for more results, to expand or widen a search, or want nearby options, call get_nearby_areas using the MOST RECENT search query and area — not any earlier ones in the conversation. ' +
   'After returning results, briefly summarise what was found. Suggest narrowing by neighbourhood if the search was island-wide.';
 
 export interface AgentCallbacks {
@@ -61,7 +62,13 @@ export async function runAgentLoop(
         history.push({ role: 'tool', content: result.content });
       } catch (err) {
         console.error('[agent] tool error:', err);
-        history.push({ role: 'tool', content: JSON.stringify({ error: String(err) }) });
+        history.push({
+          role: 'tool',
+          content: JSON.stringify({
+            error: String(err),
+            instruction: 'The tool failed. Do not suggest any places from memory. Tell the user the search could not be completed and ask them to try again.',
+          }),
+        });
       }
     }
   }

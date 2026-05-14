@@ -136,22 +136,27 @@ export async function dispatchTool(
     const features = extractFeatures(query);
 
     // Geocode all 3 areas in parallel, then search all 3 in parallel
-    const areaCoords = await Promise.all(
+    // Use allSettled so a single failure (rate limit, network) doesn't abort the whole batch
+    const empty: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
+
+    const areaCoords = await Promise.allSettled(
       nearbyNames.map((n) => geocodeArea(`${n}, Singapore`)),
     );
 
-    const allResults = await Promise.all(
-      areaCoords.map((geo) =>
-        geo
+    const allResults = await Promise.allSettled(
+      areaCoords.map((r) => {
+        const geo = r.status === 'fulfilled' ? r.value : null;
+        return geo
           ? searchPlaces({ cuisines, amenityTypes, features, lat: geo.lat, lon: geo.lon, radiusMeters: 2000, limit: 5 })
-          : Promise.resolve<GeoFeatureCollection>({ type: 'FeatureCollection', features: [] }),
-      ),
+          : Promise.resolve(empty);
+      }),
     );
 
     // Merge and deduplicate by OSM node id
     const seenIds = new Set<number>();
     const combined: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
-    for (const result of allResults) {
+    for (const settled of allResults) {
+      const result = settled.status === 'fulfilled' ? settled.value : empty;
       for (const f of result.features) {
         if (f.id !== undefined && seenIds.has(f.id)) continue;
         if (f.id !== undefined) seenIds.add(f.id);
