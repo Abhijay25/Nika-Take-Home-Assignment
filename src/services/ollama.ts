@@ -13,7 +13,7 @@ import type {
 // - num_thread=8: matches i7-8650U core count; explicit is safer than relying on defaults
 // - temperature=0.1: near-deterministic keeps tool-call JSON well-formed
 export const OLLAMA_OPTIONS: OllamaOptions = {
-  num_ctx: 2048,
+  num_ctx: 4096,
   num_predict: 512,
   num_thread: 8,
   temperature: 0.1,
@@ -47,20 +47,35 @@ export async function* streamChat(
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let buffer = '';
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    const text = decoder.decode(value, { stream: true });
-    for (const line of text.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
+    // Accumulate into buffer — a single read() may contain partial JSON lines
+    buffer += decoder.decode(value, { stream: true });
+
+    // Split on newlines; keep the last (potentially incomplete) piece in buffer
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
       try {
-        yield JSON.parse(trimmed) as OllamaChatChunk;
+        yield JSON.parse(line) as OllamaChatChunk;
       } catch {
-        // partial chunk — ndjson lines can split across read() boundaries
+        // malformed line, skip
       }
+    }
+  }
+
+  // Flush any remaining buffered content after the stream closes
+  if (buffer.trim()) {
+    try {
+      yield JSON.parse(buffer) as OllamaChatChunk;
+    } catch {
+      // incomplete final line
     }
   }
 }

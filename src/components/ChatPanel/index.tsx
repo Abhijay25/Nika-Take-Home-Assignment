@@ -23,9 +23,9 @@ export function ChatPanel({ messages, isRunning, activeToolName, onSend }: Props
         padding: '16px',
         borderBottom: '1px solid #2a2a3e',
         fontSize: '15px',
-        fontWeight: 600,
-        color: '#e0e0e0',
-        letterSpacing: '0.02em',
+        fontWeight: 700,
+        color: '#ffffff',
+        letterSpacing: '0.03em',
       }}>
         Nika Location Agent
       </div>

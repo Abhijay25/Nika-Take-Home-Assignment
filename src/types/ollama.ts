@@ -2,15 +2,12 @@ export interface OllamaMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
   tool_calls?: OllamaToolCall[];
-  tool_call_id?: string;
 }
 
 export interface OllamaToolCall {
-  id: string;
-  type: 'function';
   function: {
     name: string;
-    arguments: string; // JSON-stringified args
+    arguments: Record<string, unknown>; // Ollama returns parsed object, not a string
   };
 }
 

@@ -54,13 +54,9 @@ export async function runAgentLoop(
       try {
         const result = await dispatchTool(call.function.name, call.function.arguments);
         if (result.geoData) callbacks.onGeoData(result.geoData);
-        history.push({ role: 'tool', content: result.content, tool_call_id: call.id });
+        history.push({ role: 'tool', content: result.content });
       } catch (err) {
-        history.push({
-          role: 'tool',
-          content: JSON.stringify({ error: String(err) }),
-          tool_call_id: call.id,
-        });
+        history.push({ role: 'tool', content: JSON.stringify({ error: String(err) }) });
       }
     }
   }

@@ -39,11 +39,11 @@ export interface ToolCallResult {
 
 export async function dispatchTool(
   name: string,
-  argumentsJson: string,
+  args: Record<string, unknown>,
 ): Promise<ToolCallResult> {
   if (name === 'location_search') {
-    const args = JSON.parse(argumentsJson) as LocationSearchArgs;
-    const geoData = await searchLocations(args.query, args.near, args.limit);
+    const { query, near, limit } = args as unknown as LocationSearchArgs;
+    const geoData = await searchLocations(query, near, limit);
 
     // Strip verbose fields before feeding back to model — fewer tokens = faster next generation
     const summary = geoData.features.slice(0, 10).map((f) => ({
