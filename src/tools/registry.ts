@@ -2,9 +2,33 @@ import type { OllamaToolDefinition } from '../types/ollama';
 import type { LocationSearchArgs } from '../types/tools';
 import type { GeoFeatureCollection } from '../types/geo';
 import { geocodeArea } from '../services/nominatim';
-import { searchPlaces, type OverpassTag } from '../services/overpass';
+import { searchPlaces, findNearbyAreaNames, type OverpassTag } from '../services/overpass';
 
 export const TOOLS: OllamaToolDefinition[] = [
+  {
+    type: 'function',
+    function: {
+      name: 'get_nearby_areas',
+      description:
+        'When the user wants more results or asks to expand/widen a search, use this tool. ' +
+        'It finds up to 3 adjacent neighbourhoods near the original area, runs the same search in each one, ' +
+        'and returns all results combined. Use the same query as the previous location_search.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: {
+            type: 'string',
+            description: 'The same search query as before, e.g. "italian restaurants" or "ramen"',
+          },
+          near: {
+            type: 'string',
+            description: 'The original area the user searched in, e.g. "Yew Tee" or "Bugis"',
+          },
+        },
+        required: ['query', 'near'],
+      },
+    },
+  },
   {
     type: 'function',
     function: {
@@ -92,6 +116,68 @@ export async function dispatchTool(
   name: string,
   args: Record<string, unknown>,
 ): Promise<ToolCallResult> {
+  if (name === 'get_nearby_areas') {
+    const { query, near } = args as unknown as { query: string; near: string };
+
+    const geocoded = await geocodeArea(`${near}, Singapore`);
+    if (!geocoded) {
+      return { content: JSON.stringify({ error: `Could not geocode "${near}".` }) };
+    }
+
+    const { lat, lon } = geocoded;
+    const nearbyNames = await findNearbyAreaNames(lat, lon, near);
+
+    if (!nearbyNames.length) {
+      return { content: JSON.stringify({ error: 'No adjacent areas found.' }) };
+    }
+
+    const cuisines = extractCuisines(query);
+    const amenityTypes = extractAmenityTypes(query);
+    const features = extractFeatures(query);
+
+    // Search each adjacent area and combine results, deduplicating by feature id
+    const seenIds = new Set<number>();
+    const combined: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
+
+    for (const areaName of nearbyNames) {
+      const areaGeo = await geocodeArea(`${areaName}, Singapore`);
+      if (!areaGeo) continue;
+
+      const results = await searchPlaces({
+        cuisines, amenityTypes, features,
+        lat: areaGeo.lat, lon: areaGeo.lon,
+        radiusMeters: 2000, limit: 5,
+      });
+
+      for (const f of results.features) {
+        if (f.id !== undefined && seenIds.has(f.id)) continue;
+        if (f.id !== undefined) seenIds.add(f.id);
+        combined.features.push(f);
+      }
+    }
+
+    if (!combined.features.length) {
+      return {
+        content: JSON.stringify({
+          searched_areas: nearbyNames,
+          results: [],
+          message: `No results found in the nearby areas: ${nearbyNames.join(', ')}.`,
+        }),
+      };
+    }
+
+    const summary = combined.features.slice(0, 15).map((f) => ({
+      name: f.properties.name,
+      type: f.properties.type,
+      address: f.properties.address ?? 'Singapore',
+    }));
+
+    return {
+      content: JSON.stringify({ searched_areas: nearbyNames, results: summary }),
+      geoData: combined,
+    };
+  }
+
   if (name === 'location_search') {
     const { query, near, limit } = args as unknown as LocationSearchArgs;
     const effectiveLimit = Math.min(limit ?? 10, 20);

@@ -6,10 +6,10 @@ import { TOOLS, dispatchTool } from '../tools/registry';
 // Kept short intentionally — every token in the system prompt is re-processed on each request
 const SYSTEM_PROMPT =
   'You are a location intelligence agent for Nika, helping users discover places in Singapore. ' +
-  'When users ask about places, food, bars, cafes, activities, or points of interest, ALWAYS call location_search. ' +
+  'When users ask about places, food, bars, cafes, or activities, ALWAYS call location_search. ' +
   'If no specific area is mentioned, use near="Singapore" to search island-wide. ' +
-  'After returning results, briefly summarise what was found and suggest the user can narrow the search by neighbourhood for more targeted results. ' +
-  'For queries combining multiple traits (e.g. "italian bar with darts"), include all traits in the query string.';
+  'When users ask for more results, to expand or widen a search, or want to explore nearby areas, call get_nearby_areas with the same query and the original area — it automatically searches 3 adjacent neighbourhoods and combines the results. ' +
+  'After returning results, briefly summarise what was found. Suggest narrowing by neighbourhood if the search was island-wide.';
 
 export interface AgentCallbacks {
   onToken: (token: string) => void;

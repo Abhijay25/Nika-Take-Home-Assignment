@@ -145,3 +145,36 @@ export async function searchPlaces(params: SearchParams): Promise<GeoFeatureColl
 
   return elementsToGeoJSON(elements, params.limit);
 }
+
+// Returns up to `count` nearby suburb/neighbourhood names, sorted by distance from the given point
+export async function findNearbyAreaNames(
+  lat: number,
+  lon: number,
+  excludeName: string,
+  count = 3,
+): Promise<string[]> {
+  const ql = `[out:json][timeout:15];
+node["place"~"suburb|neighbourhood|quarter|town|village"](around:8000,${lat},${lon});
+out body ${count * 4};`;
+
+  const elements = await runQuery(ql);
+
+  interface PlaceNode { name: string; dist: number }
+  const seen = new Set<string>();
+  const places: PlaceNode[] = [];
+
+  for (const el of elements) {
+    const name = el.tags?.['name'];
+    if (!name || seen.has(name) || name.toLowerCase() === excludeName.toLowerCase()) continue;
+    seen.add(name);
+    const elLat = el.lat ?? el.center?.lat ?? lat;
+    const elLon = el.lon ?? el.center?.lon ?? lon;
+    const dist = Math.sqrt((elLat - lat) ** 2 + (elLon - lon) ** 2);
+    places.push({ name, dist });
+  }
+
+  return places
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, count)
+    .map((p) => p.name);
+}

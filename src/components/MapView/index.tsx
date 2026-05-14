@@ -186,7 +186,10 @@ export function MapView({ geoData }: Props) {
           <button
             onClick={() => {
               const [lon, lat] = popup.feature.geometry.coordinates;
-              const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(popup.feature.properties.name)}@${lat},${lon}`;
+              const searchTerm = popup.feature.properties.address
+                ? `${popup.feature.properties.name}, ${popup.feature.properties.address}`
+                : `${lat},${lon}`;
+              const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchTerm)}`;
               openUrl(url).catch(() => window.open(url, '_blank'));
             }}
             style={{
