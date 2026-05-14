@@ -192,7 +192,23 @@ export async function dispatchTool(
     const searchArea = near ?? 'Singapore';
 
     // Search Nominatim with the user's query as free text near the specified area
-    const geoData = await searchLocations(query, searchArea, effectiveLimit);
+    let geoData = await searchLocations(query, searchArea, effectiveLimit);
+
+    // Nominatim struggles with cuisine queries — fall back to Overpass tag search if empty
+    if (!geoData.features.length) {
+      const geocoded = await geocodeArea(`${searchArea}, Singapore`);
+      if (geocoded) {
+        geoData = await searchPlaces({
+          cuisines: extractCuisines(query),
+          amenityTypes: extractAmenityTypes(query),
+          features: extractFeatures(query),
+          lat: geocoded.lat,
+          lon: geocoded.lon,
+          radiusMeters: 2000,
+          limit: effectiveLimit,
+        });
+      }
+    }
 
     if (!geoData.features.length) {
       return {
