@@ -19,17 +19,6 @@ export function ChatPanel({ messages, isRunning, activeToolName, onSend }: Props
       background: '#12121f',
       borderLeft: '1px solid #2a2a3e',
     }}>
-      <div style={{
-        padding: '16px',
-        borderBottom: '1px solid #2a2a3e',
-        fontSize: '15px',
-        fontWeight: 700,
-        color: '#ffffff',
-        letterSpacing: '0.03em',
-      }}>
-        Nika Location Agent
-      </div>
-
       <MessageList messages={messages} activeToolName={activeToolName} />
       <ChatInput onSend={onSend} isRunning={isRunning} />
     </div>

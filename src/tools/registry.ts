@@ -117,7 +117,7 @@ export async function dispatchTool(
       features,
       lat,
       lon,
-      radiusMeters: 5000,
+      radiusMeters: 2000,
       limit: effectiveLimit,
     });
 

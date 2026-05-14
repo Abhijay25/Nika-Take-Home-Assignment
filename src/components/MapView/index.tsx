@@ -70,22 +70,18 @@ export function MapView({ geoData }: Props) {
 
   const handleClick = useCallback(
     (info: { object?: unknown; x: number; y: number }) => {
-      if (!info.object) {
-        setPopup(null);
-        return;
-      }
+      if (!info.object) { setPopup(null); return; }
       const f = info.object as GeoFeature;
+      // Toggle off if clicking the already-selected pin
+      if (popup?.feature.id === f.id) { setPopup(null); return; }
       const container = containerRef.current;
       if (!container) return;
-
-      // Smart placement: avoid going off the right or bottom edge
-      const popupW = 270;
-      const popupH = 180;
+      const popupW = 270, popupH = 200;
       const x = info.x + popupW > container.clientWidth ? info.x - popupW - 4 : info.x + 12;
       const y = info.y + popupH > container.clientHeight ? info.y - popupH - 4 : info.y - 12;
       setPopup({ feature: f, x, y });
     },
-    [],
+    [popup],
   );
 
   const zoom = (delta: number) =>
@@ -95,12 +91,15 @@ export function MapView({ geoData }: Props) {
     <div ref={containerRef} style={{ flex: 1, position: 'relative' }}>
       <DeckGL
         viewState={viewState}
-        onViewStateChange={({ viewState: vs }) => setViewState(vs as MapViewState)}
+        onViewStateChange={({ viewState: vs }) => {
+          const next = vs as MapViewState;
+          setViewState({ ...next, zoom: Math.max(next.zoom, 9) }); // prevent zooming out past Singapore
+        }}
         controller={true}
         layers={layers}
         onClick={handleClick}
         pickingRadius={16}
-        useDevicePixels={1}
+        useDevicePixels={0.75}
       >
         <Map mapStyle={MAP_STYLE} />
       </DeckGL>

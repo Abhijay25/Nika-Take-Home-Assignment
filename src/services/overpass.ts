@@ -73,7 +73,12 @@ function elementsToGeoJSON(elements: OverpassElement[], limit: number): GeoFeatu
 
     const tags = el.tags ?? {};
     if (!tags['name']?.trim()) continue; // skip unnamed/useless entries
-    const typeParts = [tags['cuisine'], tags['amenity']].filter(Boolean);
+    // Normalise semicolon-separated OSM tags (e.g. "chinese;indian;western") to 2 items max
+    const cleanTag = (raw: string | undefined) =>
+      raw?.split(';').map((s) => s.trim()).filter(Boolean).slice(0, 2).join(', ');
+    const cuisine = cleanTag(tags['cuisine']);
+    const amenity = tags['amenity']?.replace(/_/g, ' ');
+    const typeLabel = [cuisine, amenity].filter(Boolean).join(' · ') || 'place';
 
     features.push({
       id: el.id,
@@ -81,7 +86,7 @@ function elementsToGeoJSON(elements: OverpassElement[], limit: number): GeoFeatu
       geometry: { type: 'Point', coordinates: [lon, lat] },
       properties: {
         name: tags['name'] ?? 'Unnamed',
-        type: typeParts.join(' / ') || 'place',
+        type: typeLabel,
         displayName: tags['name'] ?? 'Unnamed',
         address: buildAddress(tags),
         phone: tags['phone'] ?? tags['contact:phone'],
