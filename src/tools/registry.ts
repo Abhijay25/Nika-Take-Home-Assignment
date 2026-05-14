@@ -135,21 +135,24 @@ export async function dispatchTool(
     const amenityTypes = extractAmenityTypes(query);
     const features = extractFeatures(query);
 
-    // Search each adjacent area and combine results, deduplicating by feature id
+    // Geocode all 3 areas in parallel, then search all 3 in parallel
+    const areaCoords = await Promise.all(
+      nearbyNames.map((n) => geocodeArea(`${n}, Singapore`)),
+    );
+
+    const allResults = await Promise.all(
+      areaCoords.map((geo) =>
+        geo
+          ? searchPlaces({ cuisines, amenityTypes, features, lat: geo.lat, lon: geo.lon, radiusMeters: 2000, limit: 5 })
+          : Promise.resolve<GeoFeatureCollection>({ type: 'FeatureCollection', features: [] }),
+      ),
+    );
+
+    // Merge and deduplicate by OSM node id
     const seenIds = new Set<number>();
     const combined: GeoFeatureCollection = { type: 'FeatureCollection', features: [] };
-
-    for (const areaName of nearbyNames) {
-      const areaGeo = await geocodeArea(`${areaName}, Singapore`);
-      if (!areaGeo) continue;
-
-      const results = await searchPlaces({
-        cuisines, amenityTypes, features,
-        lat: areaGeo.lat, lon: areaGeo.lon,
-        radiusMeters: 2000, limit: 5,
-      });
-
-      for (const f of results.features) {
+    for (const result of allResults) {
+      for (const f of result.features) {
         if (f.id !== undefined && seenIds.has(f.id)) continue;
         if (f.id !== undefined) seenIds.add(f.id);
         combined.features.push(f);
