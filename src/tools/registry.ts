@@ -1,7 +1,7 @@
 import type { OllamaToolDefinition } from '../types/ollama';
 import type { LocationSearchArgs } from '../types/tools';
 import type { GeoFeatureCollection } from '../types/geo';
-import { geocodeArea, searchLocations } from '../services/nominatim';
+import { geocodeArea } from '../services/nominatim';
 import { searchPlaces, findNearbyAreaNames, type OverpassTag } from '../services/overpass';
 
 export const TOOLS: OllamaToolDefinition[] = [
@@ -191,30 +191,32 @@ export async function dispatchTool(
     const effectiveLimit = Math.min(limit ?? 10, 20);
     const searchArea = near ?? 'Singapore';
 
-    // Search Nominatim with the user's query as free text near the specified area
-    let geoData = await searchLocations(query, searchArea, effectiveLimit);
+    const nearLower = searchArea.toLowerCase().trim();
 
-    // Nominatim struggles with cuisine queries — fall back to Overpass tag search if empty
-    if (!geoData.features.length) {
+    // Geocode the area to coordinates; skip for island-wide searches
+    let lat: number | null = null;
+    let lon: number | null = null;
+    if (nearLower !== 'singapore') {
       const geocoded = await geocodeArea(`${searchArea}, Singapore`);
-      if (geocoded) {
-        geoData = await searchPlaces({
-          cuisines: extractCuisines(query),
-          amenityTypes: extractAmenityTypes(query),
-          features: extractFeatures(query),
-          lat: geocoded.lat,
-          lon: geocoded.lon,
-          radiusMeters: 2000,
-          limit: effectiveLimit,
-        });
-      }
+      if (geocoded) { lat = geocoded.lat; lon = geocoded.lon; }
     }
+
+    // Search Overpass by cuisine/amenity/activity tags near the geocoded coordinates
+    const geoData = await searchPlaces({
+      cuisines: extractCuisines(query),
+      amenityTypes: extractAmenityTypes(query),
+      features: extractFeatures(query),
+      lat,
+      lon,
+      radiusMeters: 2000,
+      limit: effectiveLimit,
+    });
 
     if (!geoData.features.length) {
       return {
         content: JSON.stringify({
           results: [],
-          message: `No results found for "${query}" near ${searchArea}. Try a broader area or different search terms.`,
+          message: `No results found for "${query}" ${nearLower !== 'singapore' ? `near ${searchArea}` : 'in Singapore'}. Try a broader area or different search terms.`,
         }),
       };
     }
